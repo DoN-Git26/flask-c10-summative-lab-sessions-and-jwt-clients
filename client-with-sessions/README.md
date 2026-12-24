@@ -1,12 +1,12 @@
 # Sessions Frontend Client
 
-This React application provides a complete **session-based authentication flow** (sign up, log in, check session, log out). It is designed to connect to your **Flask backend** that manages user state using **Flask sessions**.
-
-You will not need to modify this frontend. However, your backend must implement and support the routes described below for the client to function properly.
+This React application provides a **session-based authentication flow** (sign up, log in, check session, log out) for the Flask backend in this repository. It does not include screens for notes.
 
 ---
 
 ## Getting Started
+
+Start the backend first by following the [root README](../README.md#run-locally). Then, in a separate terminal from this directory:
 
 1. **Install dependencies**
    ```bash
@@ -18,11 +18,7 @@ You will not need to modify this frontend. However, your backend must implement 
    npm start
    ```
 
-3. **Backend requirements**
-   - Must use **Flask sessions** to store and manage authentication.
-   - Expose routes that manage login, signup, logout, and session checking.
-   - Should run on port 5555 to match proxy in package.json.
-   - Return JSON responses for all routes.
+3. Open **http://localhost:4000**. Requests are proxied to the backend on port 5555.
 
 ---
 
@@ -104,28 +100,26 @@ This app handles user authentication and session state using the following endpo
 
 **Response (if not logged in)**:
 ```json
-{}
+{"errors": ["Authentication required."]}
 ```
+Status: 401.
 
 ---
 
 ### DELETE `/logout`
 
-**Description**: Ends the session by removing `user_id` from the session store.  
+**Description**: Clears the session cookie.
 **Headers**: _(none required)_
 
-**Response**:
-```json
-{}
-```
+**Response**: 204 No Content when logged in; 401 when logged out.
 
 ---
 
 ## Session Management
 
-- When a user logs in or signs up, a session is created on the server.
+- When a user logs in or signs up, a signed session cookie is set in the browser.
 - `check_session` is used on initial load to verify if a user is still logged in.
-- On logout, the session is destroyed server-side and the frontend state is cleared.
+- On logout, the browser's session cookie and frontend state are cleared. A copied cookie is not revoked.
 
 ---
 

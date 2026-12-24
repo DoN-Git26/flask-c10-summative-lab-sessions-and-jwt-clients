@@ -5,35 +5,74 @@ session cookies. Each note belongs to one user. The included
 `client-with-sessions` frontend supports the authentication flow; it does not
 yet have screens for notes. The JWT client is not used.
 
-## Setup
+## Run locally
 
-Requires Python 3.8.13 or newer and Pipenv. From the repository root:
+You need Python, Pipenv, Node.js, and npm. The backend has been tested with
+Python 3.12. Open two terminals and run the following commands.
+
+### 1. Start the API
+
+In the first terminal, from the repository root, install the dependencies and
+generate a secret key for the first run:
 
 ```bash
 pipenv install --dev
 export SECRET_KEY="$(pipenv run python -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
+Save that key securely for later use (in a private terminal, use
+`printf '%s\n' "$SECRET_KEY"` to display it). Then initialize the database and
+start the API in the same terminal:
+
+```bash
 pipenv run flask --app app:create_app db upgrade
-export SEED_PASSWORD='replace-with-your-own-demo-password'
-pipenv run python seed.py
 pipenv run flask --app app:create_app run --port 5555
 ```
 
-Keep the generated `SECRET_KEY` private and persist it in your environment
-across restarts; generating a new one invalidates existing sessions. Never
-commit real credentials. The default SQLite database is
-`instance/productivity.db`; set `DATABASE_URL` to use another SQLAlchemy
-database URI. The seed command creates user `demo` with two notes and the
-password provided in `SEED_PASSWORD`. It does nothing if `demo` already exists,
-so it will not overwrite existing data. The seed password must meet the signup
-password rules.
+The API listens at `http://localhost:5555`; its root URL (`/`) returns 404
+because it does not serve the frontend. On later runs, set `SECRET_KEY` to the
+saved value instead of generating another one; a new key invalidates existing
+sessions. Set it in each terminal that runs Flask commands, and never commit
+it. The default SQLite database is `instance/productivity.db`; set
+`DATABASE_URL` to use another SQLAlchemy database URI.
 
 The Pipfile pins the lab's main dependencies. `Pipfile.lock` is intentionally
 not committed so Pipenv can resolve transitive dependencies for the Python
 version in use.
 
-To try the supplied frontend, run `npm install` and `npm start` in
-`client-with-sessions/` in a separate terminal. It runs on port 4000 and proxies
-API requests to port 5555. For tests, run:
+### 2. Start the frontend
+
+In a second terminal, from the repository root:
+
+```bash
+cd client-with-sessions
+npm install
+npm start
+```
+
+Open **http://localhost:4000**. Keep both terminals running. The frontend proxies
+API requests to port 5555. Sign up for an account, or optionally create demo
+data as described below. The frontend currently provides authentication only;
+notes are accessible through the API.
+
+### Optional: seed demo data
+
+With the same `SECRET_KEY` and `DATABASE_URL` (if set) as the API, run this
+from the repository root in another terminal:
+
+```bash
+export SECRET_KEY='your-existing-secret-key'
+export SEED_PASSWORD='replace-with-your-own-demo-password'
+pipenv run python seed.py
+```
+
+This creates user `demo` with two notes and the specified password. The
+password must meet the signup rules. If `demo` already exists, the command
+makes no changes and does not reset its password.
+
+### Tests
+
+From the repository root:
 
 ```bash
 pipenv run python -m pytest -q
@@ -41,9 +80,11 @@ pipenv run python -m pytest -q
 
 ## API
 
-Requests with bodies use `Content-Type: application/json`. Errors use
-`{"errors": ["message"]}`. Authentication responses expose only `id` and
-`username`, never password hashes.
+Requests with bodies use `Content-Type: application/json`. Application
+validation and authentication errors use `{"errors": ["message"]}`; Flask
+may return HTML for unmatched routes or methods. Authentication responses
+expose only `id` and `username`, never password hashes. Notes contain `id`,
+`title`, `content`, and `user_id`.
 
 | Method and path | Description |
 | --- | --- |
@@ -58,12 +99,14 @@ Requests with bodies use `Content-Type: application/json`. Errors use
 | `DELETE /notes/<id>` | Delete an owned note; returns 204. |
 
 All note endpoints require authentication (401 otherwise). A missing or
-another user's note returns 404. Invalid inputs return 400. A title must be a
-nonblank string of at most 200 characters; content must be a nonblank string.
-Only these two fields may be supplied. `page` is an integer from 1 through
-2147483647; `per_page` is an integer from 1 through 100. Usernames are trimmed
-and limited to 80 characters. Passwords must contain at least 8 characters and
-at most 72 UTF-8 bytes.
+another user's note returns 404. Invalid note fields or pagination return 400.
+A title must be a nonblank UTF-8 string of at most 200 characters; content
+must be a nonblank UTF-8 string. Only these two fields may be supplied.
+`page` is an integer from 1 through 2147483647; `per_page` is an integer
+from 1 through 100. Usernames are trimmed and limited to 80 characters.
+Passwords must contain at least 8 characters and at most 72 UTF-8 bytes.
+JSON request bodies read by the API are limited to 1 MiB; oversized bodies
+return 413.
 
 ## Deployment notes
 
